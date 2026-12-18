@@ -1,7 +1,23 @@
 import { z } from 'zod'
 import { MdxpTaskSchema } from './task.js'
+import {
+  isSafeDownloadFilename,
+  isSafeHttpHeaderName,
+  isSafeHttpHeaderValue,
+} from './validation.js'
 
-const HttpHeaderSchema = z.object({ name: z.string(), value: z.string() })
+const HttpHeaderSchema = z.object({
+  name: z
+    .string()
+    .refine(isSafeHttpHeaderName, { message: 'Invalid HTTP header name' }),
+  value: z
+    .string()
+    .refine(isSafeHttpHeaderValue, { message: 'Invalid HTTP header value' }),
+})
+
+const SafeDownloadFilenameSchema = z
+  .string()
+  .refine(isSafeDownloadFilename, { message: 'Invalid download filename' })
 
 /**
  * Network download schemes allowed on the public, agent-facing `download/add`
@@ -30,7 +46,7 @@ export const DownloadAddParamsSchema = z.discriminatedUnion('kind', [
     kind: z.literal('url'),
     saveDir: z.string().min(1),
     uris: z.array(safeDownloadUrl).min(1),
-    filename: z.string().optional(),
+    filename: SafeDownloadFilenameSchema.optional(),
     headers: z.array(HttpHeaderSchema).optional(),
     connections: z.number().int().min(1).max(128).optional(),
     proxy: z.string().optional(),
@@ -48,7 +64,7 @@ export const DownloadAddParamsSchema = z.discriminatedUnion('kind', [
     saveDir: z.string().min(1),
     base64: z.string().min(1),
     selectedFiles: z.array(z.number().int().nonnegative()).optional(),
-    displayName: z.string().optional(),
+    displayName: SafeDownloadFilenameSchema.optional(),
     idempotencyKey: z.string().min(8).max(128).optional(),
   }),
 ])

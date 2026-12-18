@@ -226,6 +226,51 @@ describe('download/add params', () => {
       }).success
     ).toBe(true)
   })
+
+  it('rejects path-traversal filenames and CRLF-injected headers at contract boundary', () => {
+    for (const badName of [
+      '../escape.txt',
+      'sub/file.txt',
+      'sub\\file.txt',
+      'CON.txt',
+      'file.txt ',
+      'bad:ads',
+    ]) {
+      expect(
+        DownloadAddParamsSchema.safeParse({
+          kind: 'url',
+          saveDir: '/d',
+          uris: ['https://example.com/a'],
+          filename: badName,
+        }).success
+      ).toBe(false)
+      expect(
+        DownloadAddParamsSchema.safeParse({
+          kind: 'torrent',
+          saveDir: '/d',
+          base64: 'AAAA',
+          displayName: badName,
+        }).success
+      ).toBe(false)
+    }
+
+    expect(
+      DownloadAddParamsSchema.safeParse({
+        kind: 'url',
+        saveDir: '/d',
+        uris: ['https://example.com/a'],
+        headers: [{ name: 'X-Tenant', value: 'acme\r\nX-Injected: pwned' }],
+      }).success
+    ).toBe(false)
+    expect(
+      DownloadAddParamsSchema.safeParse({
+        kind: 'url',
+        saveDir: '/d',
+        uris: ['https://example.com/a'],
+        headers: [{ name: 'Bad Name', value: 'ok' }],
+      }).success
+    ).toBe(false)
+  })
 })
 
 describe('initialize.client compat shim', () => {
