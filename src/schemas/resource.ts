@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { isSafeHttpHeaderName, isSafeHttpHeaderValue } from './validation.js'
 
 // Download hosts may be IP literals or local names; z.httpUrl requires a domain.
 const HttpUrl = z.url({
@@ -6,11 +7,18 @@ const HttpUrl = z.url({
   message: 'URL must be http: or https:',
 })
 
+const SafeHeaderName = z
+  .string()
+  .refine(isSafeHttpHeaderName, { message: 'Invalid HTTP header name' })
+const SafeHeaderValue = z
+  .string()
+  .refine(isSafeHttpHeaderValue, { message: 'Invalid HTTP header value' })
+
 export const CookieSchema = z.object({
-  name: z.string(),
-  value: z.string(),
-  domain: z.string(),
-  path: z.string().default('/'),
+  name: SafeHeaderValue,
+  value: SafeHeaderValue,
+  domain: SafeHeaderValue,
+  path: SafeHeaderValue.default('/'),
   secure: z.boolean().default(false),
   httpOnly: z.boolean().default(false),
   sameSite: z
@@ -21,7 +29,7 @@ export const CookieSchema = z.object({
 
 export const ResourceSchema = z.object({
   url: HttpUrl,
-  headers: z.record(z.string(), z.string()).default({}),
+  headers: z.record(SafeHeaderName, SafeHeaderValue).default({}),
   cookies: z.array(CookieSchema).default([]),
   refererPolicy: z.string().default('strict-origin-when-cross-origin'),
 })
